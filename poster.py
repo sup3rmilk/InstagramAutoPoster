@@ -1,47 +1,70 @@
-import os, random, json, requests, sched
-from InstagramAPI import InstagramAPI
-from time import sleep, time
-from requests_toolbelt import MultipartEncoder
+"""Preview one queued JPEG. Live publishing requires explicit opt-in."""
 
-def readConfig():
-    filename = "config.json"
-    if filename:
-        with open(filename, 'r') as f:
-            cfg = json.load(f)
-    return cfg  
+import argparse
+import json
+import os
+import random
+from pathlib import Path
 
-def loginIG(username, password):
-    ig = InstagramAPI(username, password)
+ROOT = Path(__file__).parent
 
-    if (ig.login()):
-        print("Logged into Instagram")
-    else:
-        print("Failed to log into Instagram")
-    
-    return ig
 
-def postPhoto(interval, caption, ig_api):
-    rndPhoto = random.choice(os.listdir("photos"))
-    rndPath = 'photos/' + rndPhoto
+def select_photo(folder, name=None):
+    options = [
+        p
+        for p in folder.iterdir()
+        if not p.is_symlink() and p.is_file() and p.suffix.lower() in {".jpg", ".jpeg"}
+    ]
+    if name is not None:
+        options = [p for p in options if p.name == name]
+    if not options:
+        raise ValueError("No matching JPEG found in photos/.")
+    return random.choice(options)
 
-    post = ig_api.uploadPhoto(rndPath, caption)
-    
-    if post:
-        print("posted photo")
-    else:
-        print("post failed")
-    os.remove(rndPath)
-    print("deleted " + rndPhoto)
+
+def publish(photo, caption, client):
+    if not client.login():
+        raise RuntimeError("Login failed. No upload attempted.")
+    if not client.uploadPhoto(str(photo), caption):
+        raise RuntimeError("Upload failed. The source photo is unchanged.")
+
 
 def main():
-    igUsername = readConfig()['username']
-    igPassword = readConfig()['password']
-    igCaption = readConfig()['caption']
-    postInterval = readConfig()['interval']
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--publish", action="store_true", help="Attempt one live upload"
+    )
+    parser.add_argument("--photo", help="Name of a JPEG in photos/")
+    args = parser.parse_args()
+    try:
+        photo = select_photo(ROOT / "photos", args.photo)
+        config = ROOT / "config.json"
+        caption = (
+            json.loads(config.read_text(encoding="utf-8")).get("caption", "")
+            if config.exists()
+            else ""
+        )
+        if not isinstance(caption, str):
+            raise ValueError("Caption must be text.")
+    except (ValueError, OSError, AttributeError):
+        parser.error(
+            "Check photos/ for a matching JPEG and confirm config.json is valid."
+        )
+    if not args.publish:
+        print(f"Preview only · {photo.name} · {len(caption)} caption characters")
+        return
+    username = os.getenv("IG_USERNAME")
+    password = os.getenv("IG_PASSWORD")
+    if not username or not password:
+        parser.error("Missing account settings. See README.md.")
+    try:
+        from InstagramAPI import InstagramAPI
 
-    api = loginIG(igUsername, igPassword) # Log into Instagram
-    s = sched.scheduler(time, sleep) # Create scheduler for schedueled posts
-    s.enter(60, 1, postPhoto(postInterval, igCaption, api), (s,))  # (delay, priority, action, argument)
+        publish(photo, caption, InstagramAPI(username, password))
+    except Exception:
+        parser.error("Could not confirm the upload. Check the account before retrying.")
+    print("Upload confirmed.")
+
 
 if __name__ == "__main__":
     main()

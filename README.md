@@ -1,22 +1,21 @@
-# InstagramAutoPoster
+# Instagram Auto Poster
 
-## About
+A Python photo queue that selects a local JPEG, pairs it with a caption and previews the next post. This fork of **5l1v3r1/InstagramAutoPoster** keeps account details out of the project files and preserves the original photos.
 
-I made this program for multiple reasons. The first was to learn how to use APIs and for general programming practice. I do not use Python a lot because everyone knows Java is the superior language. The second reason was because I saw someone selling the same program for $10/month, so I thought: "why not open source it."  
+## Try it offline
 
-### How to Use
+1. Place a JPEG you own in `photos/`.
+2. Copy `config.example.json` to `config.json` and edit the caption locally.
+3. Run `python poster.py` with Python 3.11 or newer. The default preview does not contact Instagram.
 
-1. Install Python 3.x
-2. Install all the required modules `pip(3) install -r requirements.txt`
-3. Edit `config.json` and change the `username`, `password`, `caption`, and `interval`
-4. Run `python(3) poster.py` in your terminal
-5. Sit back and relax!
+The preview displays the selected filename and caption length. Run `python -m unittest -v` to test selection and posting with a simulated client.
 
-### To-Do
-  
-  - Make a GUI
-  - Add more features
-  
-### Known Issues
+## Legacy publishing mode
 
-  - Nothing because my programs are perfect
+The original integration uses an unofficial Instagram client. Live compatibility is unverified. The dependencies in `requirements.txt` are only needed for that mode. Review the service’s rules before connecting an account.
+
+Publishing requires both the explicit `--publish` option and the `IG_USERNAME` and `IG_PASSWORD` environment variables. It attempts one upload per invocation. Specify the exact JPEG with `--photo filename.jpg`. Use only media you have permission to share.
+
+## Privacy
+
+Keep credentials out of configuration files and shell history. Local photos, configuration and session files are ignored by Git. The script never deletes the input photo.
